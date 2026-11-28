@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- cleartext (http) مسموح لدومين دار الإفتاء بس، وباقي التطبيق على الإعداد الافتراضي (https فقط) -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">di107.dar-alifta.org</domain>
+    </domain-config>
+</network-security-config>
