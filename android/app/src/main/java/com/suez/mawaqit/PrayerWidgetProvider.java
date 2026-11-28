@@ -24,6 +24,14 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
 
     private static final String[] ORDER = {"فجر", "شروق", "ظهر", "عصر", "مغرب", "عشاء"};
 
+    // Calendar.DAY_OF_WEEK: الأحد = 1 ... السبت = 7
+    private static final String[] WEEKDAYS = {"الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"};
+    private static final String[] GREG_MONTHS = {"يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+            "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"};
+
+    /** false = أرقام 0-9 زي باقي الويدجت (المواقيت والعدّاد). true = أرقام هندية ٠-٩ */
+    private static final boolean ARABIC_INDIC_DIGITS = false;
+
     @Override
     public void onUpdate(Context context, AppWidgetManager mgr, int[] ids) {
         for (int id : ids) render(context, mgr, id);
@@ -36,7 +44,24 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         if (ACTION_TICK.equals(intent.getAction())) {
             AppWidgetManager mgr = AppWidgetManager.getInstance(context);
             int[] ids = mgr.getAppWidgetIds(new ComponentName(context, PrayerWidgetProvider.class));
+            // render كل دقيقة بيحدّث سطر التاريخ، فبيتغير بعد منتصف الليل على طول
             for (int id : ids) render(context, mgr, id);
+
+            // التاريخ الهجري المخزن مش بتاع النهارده (أول يوم / أول تشغيل / النت كان فاصل): جدّده
+            if (ids.length > 0 && HijriDateFetcher.needsRefresh(context)) {
+                final Context app = context.getApplicationContext();
+                final PendingResult pending = goAsync();
+                new Thread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            HijriDateFetcher.refreshBlocking(app);
+                        } finally {
+                            pending.finish();
+                        }
+                    }
+                }, "hijri-tick").start();
+            }
         }
     }
 
@@ -72,10 +97,49 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         return disp.replace(" ص", "").replace(" م", "").trim();
     }
 
+    /** يحوّل الأرقام للشكل المستخدم في الويدجت (غربية افتراضيًا) */
+    private static String digits(String s) {
+        if (!ARABIC_INDIC_DIGITS) return s;
+        StringBuilder sb = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            sb.append(c >= '0' && c <= '9' ? (char) ('\u0660' + (c - '0')) : c);
+        }
+        return sb.toString();
+    }
+
+    /** "18 جمادى الآخرة 1448هـ" من القيمة المخزنة، أو null لو مفيش قيمة موثوقة لليوم ده */
+    private static String hijriPart(Context context, long today) {
+        HijriDateFetcher.Stored s = HijriDateFetcher.load(context);
+        if (s == null) return null;
+        long delta = today - s.forDay;
+        int day = s.day;
+        if (delta == 1 && day < 29) {
+            // بعد منتصف الليل وقبل ما الجلب الجديد يوصل: اليوم الهجري +1 (آمن لأن الشهر 29 أو 30 يوم)
+            day += 1;
+        } else if (delta != 0) {
+            return null;
+        }
+        return digits(String.valueOf(day)) + " " + s.month + " " + digits(String.valueOf(s.year)) + "هـ";
+    }
+
+    /** "السبت، 28 نوفمبر 2026 - 18 جمادى الآخرة 1448هـ" — أو الميلادي بس لو الهجري مش متاح */
+    private static String buildDateLine(Context context, Calendar now) {
+        String greg = WEEKDAYS[now.get(Calendar.DAY_OF_WEEK) - 1] + "، "
+                + digits(String.valueOf(now.get(Calendar.DAY_OF_MONTH))) + " "
+                + GREG_MONTHS[now.get(Calendar.MONTH)] + " "
+                + digits(String.valueOf(now.get(Calendar.YEAR)));
+        String hijri = hijriPart(context, HijriDateFetcher.localDay(now));
+        return hijri != null ? greg + " - " + hijri : greg;
+    }
+
     private static void render(Context context, AppWidgetManager mgr, int id) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_prayer);
         SharedPreferences prefs = context.getSharedPreferences("prayer_widget", Context.MODE_PRIVATE);
         String json = prefs.getString("data", null);
+
+        // سطر اليوم والتاريخ: بيتملي دايمًا، حتى لو مفيش مواقيت لسه
+        views.setTextViewText(R.id.widgetDate, buildDateLine(context, Calendar.getInstance()));
 
         int[] cellIds = {R.id.cFajr, R.id.cShuruq, R.id.cDhuhr, R.id.cAsr, R.id.cMaghrib, R.id.cIsha};
         int[] timeIds = {R.id.tFajr, R.id.tShuruq, R.id.tDhuhr, R.id.tAsr, R.id.tMaghrib, R.id.tIsha};
