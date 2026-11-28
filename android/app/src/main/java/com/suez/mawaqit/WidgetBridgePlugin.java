@@ -10,6 +10,19 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 @CapacitorPlugin(name = "WidgetBridge")
 public class WidgetBridgePlugin extends Plugin {
+
+    /** تشغيل التطبيق: جدّد التاريخ الهجري للويدجت */
+    @Override
+    public void load() {
+        HijriDateFetcher.refreshInBackground(getContext(), true);
+    }
+
+    /** كل مرة التطبيق يرجع للواجهة */
+    @Override
+    protected void handleOnResume() {
+        HijriDateFetcher.refreshInBackground(getContext(), true);
+    }
+
     @PluginMethod()
     public void updateWidget(PluginCall call) {
         String json = call.getString("json");
