@@ -193,23 +193,39 @@ public class HijriDateFetcher {
         }
     }
 
-    /** يرجّع {يوم(Integer), شهر(String), سنة(Integer)} أو null لو مفيش نمط واضح */
+    /**
+     * يرجّع {يوم(Integer), شهر(String), سنة(Integer)} أو null لو مفيش نمط واضح.
+     * شكل الرد الفعلي للـ API (اتأكدنا منه من تليفون أحمد): نص واحد مثل
+     * "18 1448 جمادى الآخرة" — يعني اليوم ثم السنة ثم اسم الشهر.
+     * عشان كده بنلاقي الثلاثة بدون افتراض ترتيب: اسم شهر هجري معروف،
+     * ورقم من 4 خانات (1400-1600) للسنة، ورقم من خانة أو خانتين (1-30) لليوم.
+     */
     static Object[] parse(String body) {
         if (body == null) return null;
         String t = normalize(flatten(body));
+
+        String month = null;
         for (String[] m : MONTHS) {
-            Matcher mm = Pattern
-                    .compile("(?<!\\d)(\\d{1,2})[\\s|,،-]*" + Pattern.quote(m[0]) + "[\\s|,،-]*(\\d{4})(?!\\d)")
-                    .matcher(t);
-            if (mm.find()) {
-                int d = Integer.parseInt(mm.group(1));
-                int y = Integer.parseInt(mm.group(2));
-                if (d >= 1 && d <= 30 && y >= 1400 && y <= 1600) {
-                    return new Object[]{d, m[1], y};
-                }
+            if (t.contains(m[0])) {
+                month = m[1];
+                break;
             }
         }
-        return null;
+        if (month == null) return null;
+
+        Matcher ym = Pattern.compile("(?<!\\d)(1[45]\\d\\d|1600)(?!\\d)").matcher(t);
+        if (!ym.find()) return null;
+        int y = Integer.parseInt(ym.group(1));
+
+        Matcher dm = Pattern.compile("(?<!\\d)(\\d{1,2})(?!\\d)").matcher(t);
+        Integer d = null;
+        while (dm.find()) {
+            int v = Integer.parseInt(dm.group(1));
+            if (v >= 1 && v <= 30) { d = v; break; }
+        }
+        if (d == null) return null;
+
+        return new Object[]{d, month, y};
     }
 
     /** لو الرد JSON نفرد كل قيمه نصية/رقمية في سطر واحد، وإلا نستخدمه كما هو */
@@ -270,3 +286,4 @@ public class HijriDateFetcher {
         return sb.toString().replaceAll("[ \\t\\r\\n]+", " ");
     }
 }
+
