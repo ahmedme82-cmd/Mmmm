@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/widgetRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
@@ -104,7 +105,7 @@
                 android:layout_height="wrap_content"
                 android:text="فجر"
                 android:textColor="@color/widget_gold"
-                android:textSize="10sp" />
+                android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/tFajr"
@@ -132,7 +133,7 @@
                 android:layout_height="wrap_content"
                 android:text="شروق"
                 android:textColor="@color/widget_gold"
-                android:textSize="10sp" />
+                android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/tShuruq"
@@ -160,7 +161,7 @@
                 android:layout_height="wrap_content"
                 android:text="ظهر"
                 android:textColor="@color/widget_gold"
-                android:textSize="10sp" />
+                android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/tDhuhr"
@@ -188,7 +189,7 @@
                 android:layout_height="wrap_content"
                 android:text="عصر"
                 android:textColor="@color/widget_gold"
-                android:textSize="10sp" />
+                android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/tAsr"
@@ -216,7 +217,7 @@
                 android:layout_height="wrap_content"
                 android:text="مغرب"
                 android:textColor="@color/widget_gold"
-                android:textSize="10sp" />
+                android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/tMaghrib"
@@ -244,7 +245,7 @@
                 android:layout_height="wrap_content"
                 android:text="عشاء"
                 android:textColor="@color/widget_gold"
-                android:textSize="10sp" />
+                android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/tIsha"
