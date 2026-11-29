@@ -30,6 +30,7 @@ public class WidgetBridgePlugin extends Plugin {
             SharedPreferences prefs = getContext().getSharedPreferences("prayer_widget", Context.MODE_PRIVATE);
             prefs.edit().putString("data", json).apply();
             PrayerWidgetProvider.refresh(getContext());
+            HijriWidgetProvider.refresh(getContext());
         }
         call.resolve();
     }

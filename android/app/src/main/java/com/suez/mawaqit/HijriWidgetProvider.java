@@ -9,7 +9,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.widget.RemoteViews;
 
+import org.json.JSONObject;
+
 import java.util.Calendar;
+import java.util.Locale;
 
 /** ويدجت مستقل بيعرض التاريخ الهجري بس، بيعتمد على HijriDateFetcher للجلب والتخزين. */
 public class HijriWidgetProvider extends AppWidgetProvider {
@@ -84,10 +87,33 @@ public class HijriWidgetProvider extends AppWidgetProvider {
         mgr.updateAppWidget(id, views);
     }
 
+    /** التاريخ الهجري من جدول التطبيق (حقل hijri في JSON الودجت)، أو null لو مفيش أو مش بتاع النهارده (بالتاريخ المحلي) */
+    private static String tableHijri(Context context, Calendar now) {
+        try {
+            String json = context.getSharedPreferences("prayer_widget", Context.MODE_PRIVATE).getString("data", null);
+            if (json == null) return null;
+            JSONObject data = new JSONObject(json);
+            Object h = data.opt("hijri");
+            Object d = data.opt("hijriDay");
+            if (!(h instanceof String) || !(d instanceof String)) return null;
+            String hijri = (String) h;
+            if (hijri.trim().isEmpty()) return null;
+            String today = String.format(Locale.US, "%04d-%02d-%02d",
+                    now.get(Calendar.YEAR), now.get(Calendar.MONTH) + 1, now.get(Calendar.DAY_OF_MONTH));
+            return today.equals(((String) d).trim()) ? hijri : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /** "18 جمادى الآخرة 1448هـ" — دايمًا فيه قيمة: المخزن لو صالح، وإلا الحساب المحلي */
     private static String buildLabel(Context context) {
         Calendar now = Calendar.getInstance();
         long today = HijriDateFetcher.localDay(now);
+
+        // الأول: التاريخ الهجري من جدول التطبيق (بيتعرض زي ما هو، فيه هـ بالفعل)
+        String table = tableHijri(context, now);
+        if (table != null) return table;
 
         int day = 0;
         int year = 0;

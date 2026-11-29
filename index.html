@@ -184,6 +184,12 @@
       var s = chip.querySelector('span');
       if(b && s) karaha.push({ name: b.textContent.trim(), range: s.textContent.trim() });
     });
+    var hijriEl = document.getElementById('chipHijri');
+    var hijriTxt = hijriEl ? hijriEl.textContent.trim() : '';
+    if (!/\d/.test(hijriTxt)) hijriTxt = '';
+    var nowL = new Date();
+    var z2 = function(n){ return (n < 10 ? '0' : '') + n; };
+    var hijriDay = nowL.getFullYear() + '-' + z2(nowL.getMonth() + 1) + '-' + z2(nowL.getDate());
     var lbl = document.getElementById('todayLabel');
     var fajrTomorrow = null;
     var tb = document.getElementById('tbody');
@@ -194,13 +200,16 @@
       var s = cell && cell.querySelector('small');
       if (b) fajrTomorrow = to24(b.textContent, s ? s.textContent : '');
     }
-    return {
+    var out = {
       day: new Date().toISOString().slice(0,10),
       dateLabel: lbl ? lbl.textContent.trim().replace(/^مدينة السويس — /,'') : '',
       prayers: prayers,
       karaha: karaha,
       fajrTomorrow: fajrTomorrow
     };
+    if (hijriTxt) out.hijri = hijriTxt;
+    out.hijriDay = hijriDay;
+    return out;
   }
   function send(){
     var C = window.Capacitor;

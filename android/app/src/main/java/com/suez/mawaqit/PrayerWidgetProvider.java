@@ -123,13 +123,33 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         return digits(String.valueOf(day)) + " " + s.month + " " + digits(String.valueOf(s.year)) + "هـ";
     }
 
+    /** التاريخ الهجري من جدول التطبيق (حقل hijri في JSON الودجت)، أو null لو مفيش أو مش بتاع النهارده (بالتاريخ المحلي) */
+    private static String tableHijri(Context context, Calendar now) {
+        try {
+            String json = context.getSharedPreferences("prayer_widget", Context.MODE_PRIVATE).getString("data", null);
+            if (json == null) return null;
+            JSONObject data = new JSONObject(json);
+            Object h = data.opt("hijri");
+            Object d = data.opt("hijriDay");
+            if (!(h instanceof String) || !(d instanceof String)) return null;
+            String hijri = (String) h;
+            if (hijri.trim().isEmpty()) return null;
+            String today = String.format(Locale.US, "%04d-%02d-%02d",
+                    now.get(Calendar.YEAR), now.get(Calendar.MONTH) + 1, now.get(Calendar.DAY_OF_MONTH));
+            return today.equals(((String) d).trim()) ? hijri : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /** "السبت، 28 نوفمبر 2026 - 18 جمادى الآخرة 1448هـ" — أو الميلادي بس لو الهجري مش متاح */
     private static String buildDateLine(Context context, Calendar now) {
         String greg = WEEKDAYS[now.get(Calendar.DAY_OF_WEEK) - 1] + "، "
                 + digits(String.valueOf(now.get(Calendar.DAY_OF_MONTH))) + " "
                 + GREG_MONTHS[now.get(Calendar.MONTH)] + " "
                 + digits(String.valueOf(now.get(Calendar.YEAR)));
-        String hijri = hijriPart(context, HijriDateFetcher.localDay(now));
+        String hijri = tableHijri(context, now);
+        if (hijri == null) hijri = hijriPart(context, HijriDateFetcher.localDay(now));
         return hijri != null ? greg + " - " + hijri : greg;
     }
 
