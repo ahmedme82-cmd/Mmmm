@@ -17,7 +17,7 @@
         android:maxLines="1"
         android:ellipsize="end"
         android:textColor="@color/widget_muted"
-        android:textSize="11sp"
+        android:textSize="12sp"
         tools:text="السبت، ٢٨ نوفمبر ٢٠٢٦ - ١٧ جمادى الآخرة ١٤٤٧هـ" />
 
     <LinearLayout
