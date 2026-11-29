@@ -6,7 +6,7 @@ const CACHE_VERSION = 'mawaqit-v2';
 const CORE = [
   './','index.html','styles.css','fonts.css',
   'prayer-data.js','utils.js','data.js','ui.js','table.js',
-  'karah.js','timeline.js','clock.js','pwa.js','app.js',
+  'karah.js','clock.js','pwa.js','app.js',
   'fonts/arabic-400-normal.woff2','fonts/arabic-600-normal.woff2','fonts/arabic-700-normal.woff2','fonts/arabic-900-normal.woff2',
   'fonts/latin-400-normal.woff2','fonts/latin-600-normal.woff2','fonts/latin-700-normal.woff2','fonts/latin-900-normal.woff2'
 ];
