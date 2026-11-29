@@ -15,7 +15,6 @@ function renderDay(){
   state.wins = computeWindows(state.todayRec);
   renderKarah(state.wins);
   renderTable(state.selMonth);
-  buildTimeline(state.todayRec, state.wins);
   resetNextFlag();
 }
 
