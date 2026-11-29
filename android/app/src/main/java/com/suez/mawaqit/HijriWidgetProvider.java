@@ -74,6 +74,13 @@ public class HijriWidgetProvider extends AppWidgetProvider {
     private static void render(Context context, AppWidgetManager mgr, int id) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_hijri);
         views.setTextViewText(R.id.widgetHijriText, buildLabel(context));
+
+        // الضغط على الويدجت يفتح التطبيق
+        Intent launch = new Intent(context, MainActivity.class);
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent pi = PendingIntent.getActivity(context, 0, launch,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        views.setOnClickPendingIntent(R.id.widgetHijriRoot, pi);
         mgr.updateAppWidget(id, views);
     }
 

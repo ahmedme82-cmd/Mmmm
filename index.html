@@ -69,43 +69,6 @@
     <div class="cards" id="cards"></div>
   </section>
 
-  <section id="sun" aria-label="مسار الشمس والقمر">
-  <div class="sec-head"><div><h2>مسار الشمس</h2><p>نهارك وليلك، وأوقات الكراهة بالأحمر</p></div></div>
-  <div class="sunband">
-  <div class="sunband-in">
-    <div class="sb-top"><div class="sb-period" id="sbPeriod">—</div>
-    <div class="sb-chip" id="sbChip">—</div></div>
-    <svg id="sbSvg" viewBox="0 110 1000 470" preserveAspectRatio="xMidYMid meet">
-      <line x1="40" y1="340" x2="960" y2="340" stroke="rgba(255,255,255,.12)" stroke-width="2" stroke-dasharray="4 10"/>
-      <path id="sbArcN" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 10"/>
-      <path id="sbProgN" fill="none" stroke="#bfd8e0" stroke-width="6" stroke-linecap="round"/>
-      <path id="sbArc" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="5" stroke-linecap="round"/>
-      <path id="sbProg" fill="none" stroke="#d3a545" stroke-width="7" stroke-linecap="round"/>
-      <g id="sbKseg"></g>
-      <g id="sbDots"></g>
-      <g id="sbMoon" opacity="0">
-        <circle r="22" fill="rgba(232,241,248,.18)"/>
-        <circle r="9" fill="#e8f1f8" stroke="#ffffff" stroke-width="2"/>
-      </g>
-      <g id="sbSun">
-        <circle r="26" fill="rgba(211,165,69,.22)"/>
-        <circle r="11" fill="#e6b354" stroke="#fff3d6" stroke-width="3"/>
-      </g>
-    </svg>
-    <div class="sb-ktitle">أوقات الكراهة</div>
-    <div class="sb-karah" id="sbKarah"></div>
-  </div>
-</div>
-</section>
-
-  <section id="tlSec" aria-label="خط اليوم الزمني">
-    <div class="tl-card">
-      <div class="tl-head"><h2>يومك في ٢٤ ساعة</h2><p>النقطة الذهبية هي الآن، والأحمر أوقات الكراهة</p></div>
-      <div class="tl" id="tl" dir="ltr"></div>
-      <div class="tl-scale" aria-hidden="true"><span>12 ص</span><span>3 ص</span><span>6 ص</span><span>9 ص</span><span>12 م</span><span>3 م</span><span>6 م</span><span>9 م</span><span>12 ص</span></div>
-    </div>
-  </section>
-
   <section class="table-sec" id="tableSec">
     <div class="sec-head">
       <div><h2>جدول الأشهر</h2><p id="tableSub">—</p></div>
@@ -135,7 +98,6 @@
 
 <nav class="bottom-nav" aria-label="التنقل">
   <a href="#todaySec" data-t="todaySec" class="on"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg>اليوم</a>
-  <a href="#sun" data-t="sun"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18h18"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M12 5v3M4.9 9.9l2 1.5M19.1 9.9l-2 1.5"/></svg>الشمس</a>
   <a href="#tableSec" data-t="tableSec"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>الجدول</a>
 </nav>
 
@@ -174,7 +136,6 @@
 <script src="ui.js"></script>
 <script src="table.js"></script>
 <script src="karah.js"></script>
-<script src="timeline.js"></script>
 <script src="clock.js"></script>
 <script src="pwa.js"></script>
 <script src="app.js"></script>
@@ -254,123 +215,6 @@
   }
   boot();
   setInterval(send, 60000);
-})();
-</script>
-<script>
-/* ===== قوس الشمس (v4.3) دورة كاملة: قوس النهار + قوس الليل ===== */
-(function(){
-  var NS='http://www.w3.org/2000/svg';
-  function to24(t,p){var m=(t||'').match(/(\d{1,2}):(\d{2})/);if(!m)return'';var h=+m[1];if((p||'').indexOf('م')!==-1&&h<12)h+=12;if((p||'').indexOf('ص')!==-1&&h===12)h=0;return(h<10?'0':'')+h+':'+m[2];}
-  function toMin(t){return (+t.slice(0,2))*60+(+t.slice(3));}
-  function parseRange(s){
-    var m=(s||'').match(/(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})\s*(ص|م)/);
-    if(!m)return null;
-    function mk(h,mi,p){h=+h;if(p==='م'&&h<12)h+=12;if(p==='ص'&&h===12)h=0;return h*60+(+mi);}
-    return {a:mk(m[1],m[2],m[5]),b:mk(m[3],m[4],m[5])};
-  }
-  var P0={x:940,y:340},P1={x:60,y:340},CD={x:500,y:20},CN={x:500,y:620};
-  function pt(t,A,C,B){var u=1-t;return{x:u*u*A.x+2*u*t*C.x+t*t*B.x,y:u*u*A.y+2*u*t*C.y+t*t*B.y};}
-  function scrape(){
-    var out=[];
-    document.querySelectorAll('#cards .card').forEach(function(card){
-      var n=card.querySelector('h3'),t=card.querySelector('.time bdi'),p=card.querySelector('.time small');
-      if(n&&t)out.push({name:n.textContent.trim(),time:to24(t.textContent,p?p.textContent:'')});
-    });
-    return out;
-  }
-  function scrapeK(){
-    var out=[];
-    document.querySelectorAll('#kChips .k-chip').forEach(function(ch){
-      var b=ch.querySelector('b'),s=ch.querySelector('span');
-      if(b&&s)out.push({name:b.textContent.trim(),range:s.textContent.trim()});
-    });
-    return out;
-  }
-  function build(){
-    var list=scrape();
-    if(list.length<6){setTimeout(build,1000);return;}
-    var M={};list.forEach(function(x){M[x.name]=toMin(x.time);});
-    var rise=M['شروق'],set=M['مغرب'];
-    var nightSpan=1440-(set-rise);
-    function tN(m){var e=(m>=set)?(m-set):(1440-set+m);return e/nightSpan;}
-    document.getElementById('sbArc').setAttribute('d','M'+P0.x+' '+P0.y+' Q'+CD.x+' '+CD.y+' '+P1.x+' '+P1.y);
-    document.getElementById('sbArcN').setAttribute('d','M'+P1.x+' '+P1.y+' Q'+CN.x+' '+CN.y+' '+P0.x+' '+P0.y);
-    var prog=document.getElementById('sbProg');prog.setAttribute('d','M'+P0.x+' '+P0.y+' Q'+CD.x+' '+CD.y+' '+P1.x+' '+P1.y);
-    var progN=document.getElementById('sbProgN');progN.setAttribute('d','M'+P1.x+' '+P1.y+' Q'+CN.x+' '+CN.y+' '+P0.x+' '+P0.y);
-    var gK=document.getElementById('sbKseg'),g=document.getElementById('sbDots');
-    var klist=scrapeK();
-    klist.forEach(function(k){
-      var r=parseRange(k.range);if(!r)return;
-      var t1=Math.max(0,Math.min(1,(r.a-rise)/(set-rise)));
-      var t2=Math.max(0,Math.min(1,(r.b-rise)/(set-rise)));
-      if(t2<=t1)return;
-      var ds='',N=24;
-      for(var i=0;i<=N;i++){var t=t1+(t2-t1)*i/N,q=pt(t,P0,CD,P1);ds+=(i?'L':'M')+q.x.toFixed(1)+' '+q.y.toFixed(1)+' ';}
-      var p=document.createElementNS(NS,'path');
-      p.setAttribute('d',ds);p.setAttribute('class','sb-kseg');
-      gK.appendChild(p);
-    });
-    ['شروق','ظهر','عصر','مغرب'].forEach(function(n){
-      var t=(M[n]-rise)/(set-rise),q=pt(t,P0,CD,P1);
-      var c=document.createElementNS(NS,'circle');
-      c.setAttribute('cx',q.x);c.setAttribute('cy',q.y);c.setAttribute('r',15);
-      c.setAttribute('class','sb-dot');g.appendChild(c);
-      var tx=document.createElementNS(NS,'text');
-      tx.setAttribute('x',q.x);tx.setAttribute('y',(n==='شروق'||n==='مغرب')?q.y-30:q.y+68);
-      tx.setAttribute('text-anchor','middle');tx.setAttribute('class','sb-lbl');
-      tx.textContent=n;g.appendChild(tx);
-    });
-    ['عشاء','فجر'].forEach(function(n){
-      var t=tN(M[n]),q=pt(t,P1,CN,P0);
-      var c=document.createElementNS(NS,'circle');
-      c.setAttribute('cx',q.x);c.setAttribute('cy',q.y);c.setAttribute('r',14);c.setAttribute('class','sb-ndot');
-      g.appendChild(c);
-      var tx=document.createElementNS(NS,'text');
-      tx.setAttribute('x',q.x);tx.setAttribute('y',q.y+68);
-      tx.setAttribute('text-anchor','middle');tx.setAttribute('class','sb-lbl');
-      tx.textContent=n;g.appendChild(tx);
-    });
-    var kwrap=document.getElementById('sbKarah');
-    klist.forEach(function(k){
-      var dv=document.createElement('div');dv.className='sb-kpill';
-      var b=document.createElement('b');b.textContent=k.name;
-      dv.appendChild(b);dv.appendChild(document.createTextNode(' '+k.range));
-      kwrap.appendChild(dv);
-    });
-    var L=prog.getTotalLength(),Ln=progN.getTotalLength();
-    prog.setAttribute('stroke-dasharray',L);
-    progN.setAttribute('stroke-dasharray',Ln);
-    var sun=document.getElementById('sbSun'),moon=document.getElementById('sbMoon');
-    var periodEl=document.getElementById('sbPeriod'),chipEl=document.getElementById('sbChip');
-    function tick(){
-      var now=new Date(),nm=now.getHours()*60+now.getMinutes();
-      var isDay=(nm>=rise&&nm<set);
-      if(isDay){
-        var tc=(nm-rise)/(set-rise);
-        prog.setAttribute('stroke-dashoffset',L*(1-tc));
-        progN.setAttribute('stroke-dashoffset',Ln);
-        var q=pt(tc,P0,CD,P1);
-        sun.setAttribute('transform','translate('+q.x+' '+q.y+')');sun.setAttribute('opacity',1);
-        moon.setAttribute('opacity',0);
-      }else{
-        prog.setAttribute('stroke-dashoffset',0);
-        var tn=tN(nm);
-        progN.setAttribute('stroke-dashoffset',Ln*(1-tn));
-        var qn=pt(tn,P1,CN,P0);
-        moon.setAttribute('transform','translate('+qn.x+' '+qn.y+')');moon.setAttribute('opacity',1);
-        sun.setAttribute('opacity',0);
-      }
-      periodEl.textContent = nm<M['فجر']?'الليل': nm<rise?'الفجر': nm<M['ظهر']?'الضحى': nm<M['عصر']?'الظهر': nm<set?'العصر': nm<M['عشاء']?'المغرب':'الليل';
-      var order=['فجر','شروق','ظهر','عصر','مغرب','عشاء'],nextN=null;
-      for(var i=0;i<order.length;i++){if(M[order[i]]>nm){nextN=order[i];break;}}
-      if(nextN){
-        var df=M[nextN]-nm,h=Math.floor(df/60),m=df%60;
-        chipEl.textContent='باقي '+(h>0?h+' س ':'')+m+' د حتى '+nextN;
-      }else chipEl.textContent='حتى فجر الغد';
-    }
-    tick();setInterval(tick,30000);
-  }
-  build();
 })();
 </script>
 <script>

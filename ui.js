@@ -13,7 +13,6 @@ const DOM = {
   tableEl: document.getElementById('monthTable'),
   tableScroll: document.getElementById('tableScroll'),
   jumpToday: document.getElementById('jumpToday'),
-  tl: document.getElementById('tl'),
   ringProg: document.getElementById('ringProg'),
   cdText: document.getElementById('cdText'),
   nextName: document.getElementById('nextName'),

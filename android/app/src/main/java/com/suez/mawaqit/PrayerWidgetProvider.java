@@ -141,6 +141,13 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         // سطر اليوم والتاريخ: بيتملي دايمًا، حتى لو مفيش مواقيت لسه
         views.setTextViewText(R.id.widgetDate, buildDateLine(context, Calendar.getInstance()));
 
+        // الضغط على الويدجت يفتح التطبيق — على كل مسارات render (بما فيها json == null)
+        Intent launch = new Intent(context, MainActivity.class);
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent pi = PendingIntent.getActivity(context, 0, launch,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        views.setOnClickPendingIntent(R.id.widgetRoot, pi);
+
         int[] cellIds = {R.id.cFajr, R.id.cShuruq, R.id.cDhuhr, R.id.cAsr, R.id.cMaghrib, R.id.cIsha};
         int[] timeIds = {R.id.tFajr, R.id.tShuruq, R.id.tDhuhr, R.id.tAsr, R.id.tMaghrib, R.id.tIsha};
 

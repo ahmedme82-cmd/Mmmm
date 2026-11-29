@@ -38,7 +38,6 @@ function startClock(state, onRollover){
     DOM.cdText.innerHTML = `<b>${p2(Math.floor(remaining/3600))}:${p2(Math.floor(remaining%3600/60))}:${p2(remaining%60)}</b>`;
 
     state.nextK = nextIsTomorrow ? null : next.k;
-    updateTimeline(now.sec, state.nextK);
 
     const key = next.k + '|' + next.sec;
     if(key !== _lastNextKey){
