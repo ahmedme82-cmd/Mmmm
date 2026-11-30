@@ -27,24 +27,30 @@ function startClock(state, onRollover){
     const idx = ALL.indexOf(rec);
     const evs = EVENTS.map(e => ({...e, sec: toSec(rec[e.k])}));
 
-    let next = evs.find(e => e.sec > now.sec), nextIsTomorrow = false;
-    if(!next){ const tmr = ALL[idx+1] || rec; next = {k:'f', n:'فجر الغد', sec: toSec(tmr.f) + 86400}; nextIsTomorrow = true; }
+    let next = evs.find(e => e.sec > now.sec), nextIsTomorrow = false, tmrRec = null, noTomorrow = false;
+    if(!next){
+      /* فجر الغد من أول صف في الشهر التالي لو النهارده آخر يوم في شهره (ALL متسلسل عبر الأشهر)؛ ولو الجدول خلص مفيش تخمين */
+      tmrRec = ALL[idx+1] || null;
+      noTomorrow = !tmrRec;
+      next = {k:'f', n:'فجر الغد', sec: toSec((tmrRec || rec).f) + 86400}; nextIsTomorrow = true;
+    }
     let prev = [...evs].reverse().find(e => e.sec <= now.sec);
     if(!prev){ const yst = ALL[idx-1] || rec; prev = {k:'i', n:'عشاء', sec: toSec(yst.i) - 86400}; }
 
     const remaining = next.sec - now.sec;
     const span = Math.max(1, next.sec - prev.sec);
     DOM.ringProg.style.strokeDashoffset = RING_C * (remaining / span);
-    DOM.cdText.innerHTML = `<b>${p2(Math.floor(remaining/3600))}:${p2(Math.floor(remaining%3600/60))}:${p2(remaining%60)}</b>`;
+    DOM.cdText.innerHTML = noTomorrow ? '<b>--:--:--</b>' : `<b>${p2(Math.floor(remaining/3600))}:${p2(Math.floor(remaining%3600/60))}:${p2(remaining%60)}</b>`;
 
     state.nextK = nextIsTomorrow ? null : next.k;
 
-    const key = next.k + '|' + next.sec;
+    const key = next.k + '|' + next.sec + '|' + noTomorrow;
     if(key !== _lastNextKey){
       _lastNextKey = key;
       DOM.nextName.textContent = next.n;
-      DOM.nextTime.textContent = hm12(nextIsTomorrow ? rec.f : rec[next.k]);
-      DOM.nextPeriod.textContent = period(nextIsTomorrow ? rec.f : rec[next.k]);
+      const shown = nextIsTomorrow ? (tmrRec ? tmrRec.f : null) : rec[next.k];
+      DOM.nextTime.textContent = shown ? hm12(shown) : '—';
+      DOM.nextPeriod.textContent = shown ? period(shown) : '';
       DOM.cards.querySelectorAll('.card').forEach(c => { c.classList.remove('next'); c.querySelector('.flag').hidden = true; });
       if(!nextIsTomorrow){
         const card = document.getElementById('card-' + next.k);

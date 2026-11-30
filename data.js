@@ -19,7 +19,16 @@ const ICONS = {
 };
 
 /* تطبيع الصفوف مرة واحدة */
-const MONTHS = PRAYER_DATA;
+/* المحافظات: السويس (PRAYER_DATA) والقاهرة (PRAYER_DATA_CAIRO — آخر prayer-data.js، null لحد ما الجدول يتضاف).
+   الاختيار بيتحفظ في localStorage ('gov') ويتطبق بإعادة تحميل الصفحة، فالودجت بياخد نفس المحافظة بعدها مباشرة. */
+const GOVS = {
+  suez:  { label:'السويس', data: PRAYER_DATA },
+  cairo: { label:'القاهرة', data: (typeof PRAYER_DATA_CAIRO !== 'undefined' && PRAYER_DATA_CAIRO) || null }
+};
+let GOV = 'suez';
+try { const s = localStorage.getItem('gov'); if(GOVS[s] && GOVS[s].data) GOV = s; } catch(e) {}
+const GOV_LABEL = GOVS[GOV].label;
+const MONTHS = GOVS[GOV].data;
 Object.values(MONTHS).forEach(m => m.rows = m.rows.map(r => ({g:r[0],h:r[1],f:r[2],s:r[3],d:r[4],a:r[5],m:r[6],i:r[7]})));
 const MKEYS = Object.keys(MONTHS);
 const ALL = MKEYS.flatMap(k => MONTHS[k].rows);
