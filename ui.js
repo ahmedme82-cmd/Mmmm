@@ -25,7 +25,7 @@ const DOM = {
 function renderChips(rec){
   DOM.chipGreg.textContent = gregLabel(rec);
   DOM.chipHijri.textContent = rec.h + ' 1448هـ';
-  DOM.todayLabel.textContent = 'مدينة السويس — ' + gregLabel(rec) + ' • ' + rec.h + ' 1448هـ';
+  DOM.todayLabel.textContent = 'مدينة ' + GOV_LABEL + ' — ' + gregLabel(rec) + ' • ' + rec.h + ' 1448هـ';
 }
 
 function renderCards(rec){
@@ -55,3 +55,29 @@ function renderPills(sel){
     DOM.months.appendChild(b);
   });
 }
+
+/* ============ اختيار المحافظة ============ */
+(function(){
+  const pick = document.getElementById('govPick');
+  if(pick){
+    Object.keys(GOVS).forEach(k => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'gov-btn'; b.dataset.g = k;
+      b.textContent = GOVS[k].label;
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', k === GOV ? 'true' : 'false');
+      if(k === GOV) b.classList.add('on');
+      if(!GOVS[k].data){ b.disabled = true; b.title = 'جدول ' + GOVS[k].label + ' لسه مضافش'; }
+      pick.appendChild(b);
+    });
+    pick.addEventListener('click', e => {
+      const b = e.target.closest('.gov-btn');
+      if(!b || b.disabled || b.dataset.g === GOV) return;
+      try { localStorage.setItem('gov', b.dataset.g); } catch(err) {}
+      location.reload();
+    });
+  }
+  const sub = document.getElementById('brandSub'); if(sub) sub.textContent = 'Prayer Times — ' + (GOV === 'cairo' ? 'Cairo' : 'Suez');
+  const tz = document.getElementById('tzLabel'); if(tz) tz.textContent = 'توقيت ' + GOV_LABEL;
+  const fc = document.getElementById('footCity'); if(fc) fc.textContent = GOV_LABEL;
+})();

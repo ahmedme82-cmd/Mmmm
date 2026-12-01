@@ -8,4 +8,9 @@
     <color name="widget_gold">#e3b75a</color>
     <color name="widget_gold_soft">#2a2410</color>
     <color name="widget_line">#223a36</color>
+    <color name="widget_gold_dark">#e3b75a</color>
+    <color name="widget_pill">#2a2410</color>
+    <color name="widget_hairline">#6b5a2a</color>
+    <color name="widget_next_bg">#11655a</color>
+    <color name="widget_on_next">#fffdf8</color>
 </resources>

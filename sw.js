@@ -2,7 +2,7 @@
    Service Worker — تحميل فوري + تخزين الخطوط والأيقونات + تحديث
    عند نشر نسخة جديدة: غيّر CACHE_VERSION ليظهر زر «تحديث الآن».
 ============================================================ */
-const CACHE_VERSION = 'mawaqit-v2';
+const CACHE_VERSION = 'mawaqit-v3';
 const CORE = [
   './','index.html','styles.css','fonts.css',
   'prayer-data.js','utils.js','data.js','ui.js','table.js',

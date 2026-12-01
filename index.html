@@ -23,8 +23,9 @@
   <div class="topbar-in">
     <div class="brand">
       <div class="logo"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M20.4 14.2A8.8 8.8 0 0 1 9.8 3.6a.7.7 0 0 0-.9-.85 9.6 9.6 0 1 0 12.35 12.35.7.7 0 0 0-.85-.9Z"/><path d="M17.2 4.6l.9 2 2 .9-2 .9-.9 2-.9-2-2-.9 2-.9Z"/></svg></div>
-      <div><h2>مواقيت الصلاة</h2><small>Prayer Times — Suez</small></div>
+      <div><h2>مواقيت الصلاة</h2><small id="brandSub">Prayer Times — Suez</small></div>
     </div>
+    <div class="gov" id="govPick" role="tablist" aria-label="المحافظة"></div>
   </div>
 </header>
 
@@ -35,7 +36,7 @@
       <div class="chips">
         <div class="chip"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg><span id="chipGreg">—</span></div>
         <div class="chip"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4L4.2 7.7l5.4-.8Z"/></svg><span id="chipHijri">—</span></div>
-        <div class="chip"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg><bdi dir="ltr" class="clock" id="chipClock">--:--:--</bdi><span id="chipClockPeriod"></span><span class="tz">توقيت السويس</span></div>
+        <div class="chip"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg><bdi dir="ltr" class="clock" id="chipClock">--:--:--</bdi><span id="chipClockPeriod"></span><span class="tz" id="tzLabel">توقيت السويس</span></div>
       </div>
     </div>
 
@@ -92,7 +93,7 @@
   </section>
 </main>
 
-<footer>بيانات مواقيت الصلاة لمدينة <b>السويس</b> — أغسطس – ديسمبر ٢٠٢٦م • صفر – رجب ١٤٤٨هـ</footer>
+<footer>بيانات مواقيت الصلاة لمدينة <b id="footCity">السويس</b> — أغسطس – ديسمبر ٢٠٢٦م • صفر – رجب ١٤٤٨هـ</footer>
 
 <div class="update-bar" id="updateBar" hidden><span>نسخة جديدة متاحة</span><button id="updateBtn" type="button">تحديث الآن</button></div>
 
@@ -191,22 +192,21 @@
     var z2 = function(n){ return (n < 10 ? '0' : '') + n; };
     var hijriDay = nowL.getFullYear() + '-' + z2(nowL.getMonth() + 1) + '-' + z2(nowL.getDate());
     var lbl = document.getElementById('todayLabel');
+    /* فجر الغد من الجدول نفسه (مش من DOM الشهر المعروض): بيعدّي لأول صف في الشهر التالي، وبيتحذف (null) لو الجدول خلص أو الغد مش متسلسل */
     var fajrTomorrow = null;
-    var tb = document.getElementById('tbody');
-    if (tb) {
-      var row = tb.children[new Date().getDate()] || tb.children[new Date().getDate()-1];
-      var cell = row && row.children[3];
-      var b = cell && cell.querySelector('bdi');
-      var s = cell && cell.querySelector('small');
-      if (b) fajrTomorrow = to24(b.textContent, s ? s.textContent : '');
-    }
+    try {
+      var tm = new Date(nowL.getFullYear(), nowL.getMonth(), nowL.getDate() + 1);
+      var tKey = tm.getFullYear() + '-' + z2(tm.getMonth() + 1) + '-' + z2(tm.getDate());
+      var tRec = ALL.find(function(r){ return r.g === tKey; });
+      if (tRec) fajrTomorrow = tRec.f;
+    } catch (e) {}
     var out = {
       day: new Date().toISOString().slice(0,10),
-      dateLabel: lbl ? lbl.textContent.trim().replace(/^مدينة السويس — /,'') : '',
+      dateLabel: lbl ? lbl.textContent.trim().replace(/^مدينة [^—]+ — /,'') : '',
       prayers: prayers,
-      karaha: karaha,
-      fajrTomorrow: fajrTomorrow
+      karaha: karaha
     };
+    if (fajrTomorrow) out.fajrTomorrow = fajrTomorrow; /* بدونه الودجت بيعرض «غدًا» بدل تخمين */
     if (hijriTxt) out.hijri = hijriTxt;
     out.hijriDay = hijriDay;
     return out;
