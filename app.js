@@ -45,3 +45,23 @@ DOM.jumpToday.addEventListener('click', () => {
 renderDay();
 renderPills(state.selMonth);
 startClock(state, onRollover);
+
+/* ============ مزامنة الجدول الكامل مع ودجت الأندرويد ============
+   الودجت بيقرا الجدول ده بنفسه من SharedPreferences، فمبقاش معتمد على إن التطبيق يفضل شغال.
+   بيتبعت مرة عند كل فتح للتطبيق (WidgetBridge.updateTable). برّه Capacitor (PWA عادي) مفيش حاجة بتحصل. */
+(function(){
+  var tries = 0;
+  function sendTable(){
+    var C = window.Capacitor;
+    var P = C && C.Plugins && C.Plugins.WidgetBridge;
+    if(!(P && typeof P.updateTable === 'function')){
+      if(++tries < 30) setTimeout(sendTable, 1000);
+      return;
+    }
+    try {
+      var rows = ALL.map(function(r){ return [r.g, r.h, r.f, r.s, r.d, r.a, r.m, r.i]; });
+      P.updateTable({ json: JSON.stringify({ gov: GOV, rows: rows }) });
+    } catch(e) {}
+  }
+  sendTable();
+})();

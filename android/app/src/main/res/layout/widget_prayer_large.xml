@@ -37,6 +37,7 @@
             android:gravity="start">
 
             <TextView
+                android:id="@+id/widgetNextLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="الصلاة القادمة"
@@ -298,4 +299,17 @@
                 android:textSize="19sp" />
         </LinearLayout>
     </LinearLayout>
+
+    <!-- سطر الكراهة (حنفي): بيظهر من الـ provider بس لما فيه فترة جاية/شغالة النهارده -->
+    <TextView
+        android:id="@+id/widgetKarah"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="center"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:textColor="@color/widget_muted"
+        android:textSize="14sp"
+        android:visibility="gone" />
 </LinearLayout>

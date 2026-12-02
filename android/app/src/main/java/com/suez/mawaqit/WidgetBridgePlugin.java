@@ -34,4 +34,19 @@ public class WidgetBridgePlugin extends Plugin {
         }
         call.resolve();
     }
+
+    /**
+     * الجدول الكامل (كل أيام المحافظة المختارة): {gov, rows:[[g,h,f,s,d,a,m,i],...]}
+     * الودجت بيحسب منه بنفسه، فمبقاش معتمد على إن التطبيق يفضل شغال.
+     */
+    @PluginMethod()
+    public void updateTable(PluginCall call) {
+        String json = call.getString("json");
+        if (json != null) {
+            SharedPreferences prefs = getContext().getSharedPreferences("prayer_widget", Context.MODE_PRIVATE);
+            prefs.edit().putString("table", json).apply();
+            PrayerWidgetProvider.refresh(getContext());
+        }
+        call.resolve();
+    }
 }

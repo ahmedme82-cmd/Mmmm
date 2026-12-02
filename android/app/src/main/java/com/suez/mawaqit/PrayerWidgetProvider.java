@@ -9,6 +9,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.view.View;
 import android.widget.RemoteViews;
 
 import org.json.JSONArray;
@@ -33,10 +34,35 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
     /** true (تصميم A1) = أرقام هندية ٠-٩ في كل حاجة، مبنية هنا مش من لغة الجهاز. false = 0-9 */
     private static final boolean ARABIC_INDIC_DIGITS = true;
 
+    /** أوقات الكراهة (حنفي) بالدقائق — نفس ثوابت K_* في data.js */
+    private static final int K_SUNRISE = 20;  // بعد الشروق
+    private static final int K_ZENITH = 10;   // قبل الظهر (الاستواء)
+    private static final int K_ISFIRAR = 30;  // قبل المغرب (اصفرار الشمس)
+
+    /** أقل ارتفاع (dp) يتحول عنده الودجت للـ layout الكبير. الكبير محتاج ~290dp، والـ compact بيكفي من ~155dp. */
+    private static final int LARGE_MIN_HEIGHT_DP = 300;
+
+    // كاش لجدول المواقيت المتحلل (الجدول ~40KB، مش لازم يتحلل كل دقيقة)
+    private static String cachedRaw;
+    private static JSONArray cachedRows;
+
+    @Override
+    public void onEnabled(Context context) {
+        super.onEnabled(context);
+        scheduleNextTick(context);
+    }
+
+    @Override
+    public void onDisabled(Context context) {
+        super.onDisabled(context);
+        // آخر ودجت اتشال: وقّف سلسلة التيك عشان متفضلش تصحّي الجهاز على الفاضي
+        cancelTick(context);
+    }
+
     @Override
     public void onUpdate(Context context, AppWidgetManager mgr, int[] ids) {
         for (int id : ids) render(context, mgr, id);
-        scheduleTick(context);
+        scheduleNextTick(context);
     }
 
     @Override
@@ -52,11 +78,17 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         if (ACTION_TICK.equals(intent.getAction())) {
             AppWidgetManager mgr = AppWidgetManager.getInstance(context);
             int[] ids = mgr.getAppWidgetIds(new ComponentName(context, PrayerWidgetProvider.class));
-            // render كل دقيقة بيحدّث سطر التاريخ، فبيتغير بعد منتصف الليل على طول
+            if (ids.length == 0) {
+                cancelTick(context);
+                return;
+            }
+            // السلسلة: جدّد التيك الجاي الأول، وبعدين ارسم
+            scheduleNextTick(context);
+            // render كل دقيقة بيحدّث العدّاد وسطر التاريخ، فبيتغير بعد منتصف الليل على طول
             for (int id : ids) render(context, mgr, id);
 
             // التاريخ الهجري المخزن مش بتاع النهارده (أول يوم / أول تشغيل / النت كان فاصل): جدّده
-            if (ids.length > 0 && HijriDateFetcher.needsRefresh(context)) {
+            if (HijriDateFetcher.needsRefresh(context)) {
                 final Context app = context.getApplicationContext();
                 final PendingResult pending = goAsync();
                 new Thread(new Runnable() {
@@ -77,16 +109,32 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         AppWidgetManager mgr = AppWidgetManager.getInstance(context);
         int[] ids = mgr.getAppWidgetIds(new ComponentName(context, PrayerWidgetProvider.class));
         for (int id : ids) render(context, mgr, id);
-        scheduleTick(context);
+        if (ids.length > 0) scheduleNextTick(context);
     }
 
-    private static void scheduleTick(Context context) {
+    private static PendingIntent tickIntent(Context context) {
+        Intent i = new Intent(ACTION_TICK).setClass(context, PrayerWidgetProvider.class);
+        return PendingIntent.getBroadcast(context, 0, i,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /**
+     * تيك واحد عند أول حدود دقيقة جاية، نوع RTC (من غير WAKEUP): الودجت مش بيتشاف غير والشاشة شغالة،
+     * فمفيش داعي نصحّي الجهاز كل دقيقة. كل تيك بيجدّد اللي بعده (شوف onReceive).
+     * لو السلسلة اتقطعت لأي سبب، onUpdate (كل ٣٠ دقيقة وعند الإقلاع) بيرجّعها.
+     */
+    private static void scheduleNextTick(Context context) {
         AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
-        Intent i = new Intent(ACTION_TICK).setClass(context, PrayerWidgetProvider.class);
-        PendingIntent pi = PendingIntent.getBroadcast(context, 0, i,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        am.setRepeating(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 60000, 60000, pi);
+        long now = System.currentTimeMillis();
+        long next = (now / 60000L + 1L) * 60000L + 500L;
+        am.set(AlarmManager.RTC, next, tickIntent(context));
+    }
+
+    private static void cancelTick(Context context) {
+        AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        am.cancel(tickIntent(context));
     }
 
     /** minutes-of-day -> "4:52 ص" */
@@ -116,6 +164,58 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         return sb.toString();
     }
 
+    private static int withAlpha(int color, int alpha) {
+        return (color & 0x00FFFFFF) | (alpha << 24);
+    }
+
+    /** "yyyy-MM-dd" بالتاريخ المحلي — نفس مفتاح g في جدول التطبيق */
+    private static String dayKey(Calendar c) {
+        return String.format(Locale.US, "%04d-%02d-%02d",
+                c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH));
+    }
+
+    /** "05:13" -> 313، أو -1 لو الصيغة غلط */
+    private static int parseMins(String t) {
+        try {
+            String[] hm = t.split(":");
+            return Integer.parseInt(hm[0].trim()) * 60 + Integer.parseInt(hm[1].trim());
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    /** الجدول الكامل اللي التطبيق بعته (WidgetBridge.updateTable)، أو null */
+    private static synchronized JSONArray loadRows(SharedPreferences prefs) {
+        String raw = prefs.getString("table", null);
+        if (raw == null) return null;
+        if (raw.equals(cachedRaw)) return cachedRows;
+        try {
+            JSONArray rows = new JSONObject(raw).optJSONArray("rows");
+            cachedRaw = raw;
+            cachedRows = rows;
+            return rows;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** صف يوم معيّن: دقائق {فجر, شروق, ظهر, عصر, مغرب, عشاء}، أو null لو اليوم مش في الجدول */
+    private static int[] rowMinutes(JSONArray rows, String key) {
+        for (int i = 0; i < rows.length(); i++) {
+            JSONArray r = rows.optJSONArray(i);
+            if (r != null && key.equals(r.optString(0, ""))) {
+                int[] out = new int[6];
+                for (int k = 0; k < 6; k++) {
+                    int v = parseMins(r.optString(2 + k, ""));
+                    if (v < 0) return null;
+                    out[k] = v;
+                }
+                return out;
+            }
+        }
+        return null;
+    }
+
     /** "18 جمادى الآخرة 1448هـ" من القيمة المخزنة، أو null لو مفيش قيمة موثوقة لليوم ده */
     private static String hijriPart(Context context, long today) {
         HijriDateFetcher.Stored s = HijriDateFetcher.load(context);
@@ -142,9 +242,7 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
             if (!(h instanceof String) || !(d instanceof String)) return null;
             String hijri = (String) h;
             if (hijri.trim().isEmpty()) return null;
-            String today = String.format(Locale.US, "%04d-%02d-%02d",
-                    now.get(Calendar.YEAR), now.get(Calendar.MONTH) + 1, now.get(Calendar.DAY_OF_MONTH));
-            return today.equals(((String) d).trim()) ? hijri : null;
+            return dayKey(now).equals(((String) d).trim()) ? hijri : null;
         } catch (Exception e) {
             return null;
         }
@@ -160,9 +258,6 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         if (hijri == null) hijri = hijriPart(context, HijriDateFetcher.localDay(now));
         return digits(hijri != null ? greg + " | " + hijri : greg);
     }
-
-    /** أقل ارتفاع (dp) يتحول عنده الودجت للـ layout الكبير (خطوط ومسافات أكبر، مش تمدد للصغير) */
-    private static final int LARGE_MIN_HEIGHT_DP = 150;
 
     private static int layoutFor(AppWidgetManager mgr, int id) {
         Bundle o = mgr.getAppWidgetOptions(id);
@@ -182,15 +277,51 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         return new String[]{s, period};
     }
 
+    /** "متبقي ٥ س ٣٤ د" / "متبقي ٣٤ د" */
+    private static String fmtRemaining(int diff) {
+        int h = diff / 60, m = diff % 60;
+        String s;
+        if (h > 0 && m > 0) s = h + " س " + m + " د";
+        else if (h > 0) s = h + " س";
+        else s = m + " د";
+        return digits("متبقي " + s);
+    }
+
+    /** "١١:٢٩ – ١١:٣٩ ص" (الفترة مرة واحدة لو الطرفين نفس الفترة) */
+    private static String fmtRange(int a, int b) {
+        String sa = fmt12(a), sb = fmt12(b);
+        if (splitPeriod(sa)[1].equals(splitPeriod(sb)[1])) sa = stripPeriod(sa);
+        return sa + " – " + sb;
+    }
+
+    /** سطر الكراهة: إحنا جوّه فترة كراهة دلوقتي، أو أقرب فترة جاية النهارده، أو null لو خلصوا */
+    private static String karahLine(int[] day, int nowMins) {
+        int[][] w = {
+                {day[1], day[1] + K_SUNRISE},   // بعد الشروق
+                {day[2] - K_ZENITH, day[2]},    // قبل الظهر
+                {day[4] - K_ISFIRAR, day[4]}    // قبل المغرب
+        };
+        for (int[] r : w) {
+            if (nowMins < r[0]) return digits("وقت الكراهة القادم: " + fmtRange(r[0], r[1]));
+            if (nowMins < r[1]) return digits("وقت كراهة الآن — حتى " + fmt12(r[1]));
+        }
+        return null;
+    }
+
     private static void render(Context context, AppWidgetManager mgr, int id) {
-        RemoteViews views = new RemoteViews(context.getPackageName(), layoutFor(mgr, id));
+        int layout = layoutFor(mgr, id);
+        boolean large = layout == R.layout.widget_prayer_large;
+        RemoteViews views = new RemoteViews(context.getPackageName(), layout);
         SharedPreferences prefs = context.getSharedPreferences("prayer_widget", Context.MODE_PRIVATE);
-        String json = prefs.getString("data", null);
+
+        Calendar now = Calendar.getInstance();
+        int nowMins = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+        String todayKey = dayKey(now);
 
         // سطر اليوم والتاريخ: بيتملي دايمًا، حتى لو مفيش مواقيت لسه
-        views.setTextViewText(R.id.widgetDate, buildDateLine(context, Calendar.getInstance()));
+        views.setTextViewText(R.id.widgetDate, buildDateLine(context, now));
 
-        // الضغط على الويدجت يفتح التطبيق — على كل مسارات render (بما فيها json == null)
+        // الضغط على الويدجت يفتح التطبيق — على كل مسارات render (بما فيها مفيش بيانات)
         Intent launch = new Intent(context, MainActivity.class);
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pi = PendingIntent.getActivity(context, 0, launch,
@@ -203,8 +334,50 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         int gold = context.getResources().getColor(R.color.widget_gold);
         int ink = context.getResources().getColor(R.color.widget_ink);
         int onNext = context.getResources().getColor(R.color.widget_on_next);
+        int goldDim = withAlpha(gold, 0x80);
+        int inkDim = withAlpha(ink, 0x80);
 
-        if (json == null) {
+        // ---- البيانات: الجدول الكامل (مستقل عن التطبيق)، وإلا آخر إرسال قديم بشرط يكون بتاع النهارده ----
+        Map<String, Integer> M = new HashMap<>();
+        Integer fajrTomorrow = null;
+        int[] todayRow = null;
+
+        JSONArray rows = loadRows(prefs);
+        if (rows != null) {
+            todayRow = rowMinutes(rows, todayKey);
+            if (todayRow != null) {
+                for (int i = 0; i < ORDER.length; i++) M.put(ORDER[i], todayRow[i]);
+                Calendar tm = (Calendar) now.clone();
+                tm.add(Calendar.DAY_OF_MONTH, 1);
+                int[] tRow = rowMinutes(rows, dayKey(tm));
+                if (tRow != null) fajrTomorrow = tRow[0];
+            }
+        }
+
+        if (M.isEmpty()) {
+            // مفيش جدول (التطبيق لسه ما فتحش بعد التحديث): الإرسال القديم صالح بس لو اتبعت النهارده
+            try {
+                String json = prefs.getString("data", null);
+                if (json != null) {
+                    JSONObject data = new JSONObject(json);
+                    if (todayKey.equals(data.optString("hijriDay", ""))) {
+                        JSONArray prayers = data.optJSONArray("prayers");
+                        if (prayers != null) {
+                            for (int i = 0; i < prayers.length(); i++) {
+                                JSONObject p = prayers.getJSONObject(i);
+                                int v = parseMins(p.optString("time", ""));
+                                if (v >= 0) M.put(p.optString("name", ""), v);
+                            }
+                        }
+                        int ft = parseMins(data.optString("fajrTomorrow", ""));
+                        if (ft >= 0) fajrTomorrow = ft;
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+
+        if (M.isEmpty()) {
+            views.setTextViewText(R.id.widgetNextLabel, "الصلاة القادمة");
             views.setTextViewText(R.id.widgetNextName, "—");
             views.setTextViewText(R.id.widgetNextTime, "");
             views.setTextViewText(R.id.widgetNextPeriod, "");
@@ -215,81 +388,72 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
                 views.setTextColor(timeIds[i], ink);
                 views.setInt(cellIds[i], "setBackgroundResource", 0);
             }
+            if (large) views.setViewVisibility(R.id.widgetKarah, View.GONE);
             mgr.updateAppWidget(id, views);
             return;
         }
 
         try {
-            JSONObject data = new JSONObject(json);
-
-            Calendar now = Calendar.getInstance();
-            int nowMins = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
-
-            Map<String, Integer> M = new HashMap<>();
-            Map<String, String> D = new HashMap<>();
-            JSONArray prayers = data.optJSONArray("prayers");
-            if (prayers != null) {
-                for (int i = 0; i < prayers.length(); i++) {
-                    JSONObject p = prayers.getJSONObject(i);
-                    String t = p.optString("time", "");
-                    try {
-                        String[] hm = t.split(":");
-                        String name = p.optString("name", "");
-                        M.put(name, Integer.parseInt(hm[0]) * 60 + Integer.parseInt(hm[1]));
-                        D.put(name, p.optString("display", ""));
-                    } catch (Exception ignored) {}
-                }
-            }
-
             // الصلاة القادمة: أول وقت بعد الآن، وإلا فجر الغد
-            String nextLabel = null, nextTime = null, highlight = null;
-            int diff = -1;
-            for (String n : ORDER) {
-                Integer v = M.get(n);
+            String nextLabel = null;
+            int nextIdx = -1, nextMins = -1, diff = -1;
+            boolean tomorrow = false;
+            for (int i = 0; i < ORDER.length; i++) {
+                Integer v = M.get(ORDER[i]);
                 if (v != null && v > nowMins) {
-                    nextLabel = n;
-                    nextTime = D.get(n);
+                    nextLabel = ORDER[i];
+                    nextIdx = i;
+                    nextMins = v;
                     diff = v - nowMins;
-                    highlight = n;
                     break;
                 }
             }
-            if (nextLabel == null) {
-                String ft = data.optString("fajrTomorrow", "");
-                if (!ft.isEmpty()) {
-                    try {
-                        String[] hm = ft.split(":");
-                        int fm = Integer.parseInt(hm[0]) * 60 + Integer.parseInt(hm[1]);
-                        nextLabel = "فجر غدًا";
-                        nextTime = fmt12(fm);
-                        diff = (1440 - nowMins) + fm;
-                    } catch (Exception ignored) {}
-                }
+            if (nextLabel == null && fajrTomorrow != null) {
+                nextLabel = "فجر غدًا";
+                nextIdx = 0;
+                nextMins = fajrTomorrow;
+                diff = (1440 - nowMins) + fajrTomorrow;
+                tomorrow = true;
             }
 
             if (nextLabel != null) {
+                // الشروق موعد مش صلاة (زي ما التطبيق بيعمل)
+                views.setTextViewText(R.id.widgetNextLabel,
+                        (!tomorrow && nextIdx == 1) ? "الموعد القادم" : "الصلاة القادمة");
                 views.setTextViewText(R.id.widgetNextName, nextLabel);
-                String[] tp = splitPeriod(nextTime);
+                String[] tp = splitPeriod(fmt12(nextMins));
                 views.setTextViewText(R.id.widgetNextTime, digits(tp[0]));
                 views.setTextViewText(R.id.widgetNextPeriod, tp[1]);
-                views.setTextViewText(R.id.widgetCountdown,
-                        digits("متبقي " + String.format(Locale.US, "%02d:%02d", diff / 60, diff % 60)));
+                views.setTextViewText(R.id.widgetCountdown, fmtRemaining(diff));
             } else {
+                views.setTextViewText(R.id.widgetNextLabel, "الصلاة القادمة");
                 views.setTextViewText(R.id.widgetNextName, "غدًا");
                 views.setTextViewText(R.id.widgetNextTime, "");
                 views.setTextViewText(R.id.widgetNextPeriod, "");
                 views.setTextViewText(R.id.widgetCountdown, "—");
             }
 
-            // صف المواقيت الستة + إبراز خلية الصلاة القادمة
+            // صف المواقيت الستة: إبراز الصلاة القادمة + تعتيم اللي عدّت
+            // بعد العشاء الخلية المميزة هي فجر، وبتعرض وقت فجر بكرة (نفس الرقم اللي فوق)
             for (int i = 0; i < ORDER.length; i++) {
-                String disp = D.get(ORDER[i]);
-                views.setTextViewText(timeIds[i],
-                        disp != null && !stripPeriod(disp).isEmpty() ? digits(stripPeriod(disp)) : "—");
-                boolean hl = ORDER[i].equals(highlight);
+                Integer shown = (tomorrow && i == 0) ? fajrTomorrow : M.get(ORDER[i]);
+                views.setTextViewText(timeIds[i], shown != null ? digits(stripPeriod(fmt12(shown))) : "—");
+                boolean hl = i == nextIdx;
+                boolean dim = !hl && (nextIdx < 0 || tomorrow || i < nextIdx);
                 views.setInt(cellIds[i], "setBackgroundResource", hl ? R.drawable.widget_cell_next : 0);
-                views.setTextColor(nameIds[i], hl ? onNext : gold);
-                views.setTextColor(timeIds[i], hl ? onNext : ink);
+                views.setTextColor(nameIds[i], hl ? onNext : (dim ? goldDim : gold));
+                views.setTextColor(timeIds[i], hl ? onNext : (dim ? inkDim : ink));
+            }
+
+            // سطر الكراهة (الـ layout الكبير بس، ومن الجدول بس)
+            if (large) {
+                String karah = (todayRow != null && !tomorrow) ? karahLine(todayRow, nowMins) : null;
+                if (karah != null) {
+                    views.setTextViewText(R.id.widgetKarah, karah);
+                    views.setViewVisibility(R.id.widgetKarah, View.VISIBLE);
+                } else {
+                    views.setViewVisibility(R.id.widgetKarah, View.GONE);
+                }
             }
         } catch (Exception e) {
             views.setTextViewText(R.id.widgetCountdown, "تعذر قراءة البيانات");
