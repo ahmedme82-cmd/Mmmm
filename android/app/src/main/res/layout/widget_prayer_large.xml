@@ -88,7 +88,7 @@
                     android:layout_height="wrap_content"
                     android:textColor="@color/widget_ink"
                     android:textStyle="bold"
-                    android:textSize="60sp"
+                    android:textSize="48sp"
                     android:maxLines="1"
                     android:includeFontPadding="false"
                     tools:text="١١:٣٨" />
